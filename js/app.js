@@ -448,6 +448,8 @@
 
   // Если документ — «мастер-таблица» со столбцом Script (#, Section, Script,
   // Asset...), берём только ячейки этого столбца. Иначе — весь документ.
+  var lastExtract = { found: false, rows: 0, cols: 0 };
+
   function extractDocxText(html, opts, DOMParserImpl) {
     opts = opts || {};
     var P = DOMParserImpl || (typeof DOMParser !== 'undefined' ? DOMParser : null);
@@ -465,6 +467,7 @@
     }
     var out = [];
     var scriptCells = [];
+    lastExtract = { found: false, rows: 0, cols: 0 };
     doc.querySelectorAll('table').forEach(function (tbl) {
       var rows = Array.prototype.slice.call(
         tbl.querySelectorAll(':scope > tr, :scope > tbody > tr, :scope > thead > tr')
@@ -481,9 +484,11 @@
         }
       }
       if (colIdx === -1) return;
+      lastExtract.found = true;
+      lastExtract.cols = Math.max(lastExtract.cols, rows[headerRow].children.length);
       for (var r2 = headerRow + 1; r2 < rows.length; r2++) {
         var cell = rows[r2].children[colIdx];
-        if (cell) scriptCells.push(cell);
+        if (cell) { scriptCells.push(cell); lastExtract.rows++; }
       }
     });
     if (scriptCells.length) {
@@ -516,6 +521,7 @@
     buildCorrected: buildCorrected,
     balanceWords: balanceWords,
     extractDocxText: extractDocxText,
+    lastExtract: function () { return lastExtract; },
     stripWordComments: stripWordComments,
     splitGluedSentences: splitGluedSentences,
     fixPunctuationCollisions: fixPunctuationCollisions,
@@ -570,24 +576,27 @@
     if (/^E_[A-Z_]+$/.test(String(code))) {
       return t({
         E_NOT_DOC: 'errNotDoc', E_NO_STREAM: 'errNoStream',
-        E_NOT_WORD: 'errNotWord', E_NO_TEXT: 'errNoText'
+        E_NOT_WORD: 'errNotWord', E_NO_TEXT: 'errNoText',
+        E_NOT_ZIP: 'errNotZip', E_NOT_ODT: 'errNotOdt',
+        E_NO_INFLATE: 'errNoInflate', E_ZIP_METHOD: 'errZipMethod',
+        E_BAD_XML: 'errBadXml', E_NO_PARSER: 'errBadXml'
       }[code] || 'errNotWord');
     }
     return (e && e.message) ? e.message : String(e);
   }
 
   function noteText(key, params) {
-    if (key !== '__doc__') return t(key, params);
-    // составная заметка про .doc
+    if (key !== '__doc__' && key !== '__odt__') return t(key, params);
     var p = params || {};
+    var odt = key === '__odt__';
     var head = p.detected
-      ? t('docHeadYes', { rows: p.rows, cols: p.cols })
-      : t('docHeadNo');
+      ? t(odt ? 'odtHeadYes' : 'docHeadYes', { rows: p.rows, cols: p.cols })
+      : t(odt ? 'odtHeadNo' : 'docHeadNo');
     var cuts = [];
     if (p.hadStrike) cuts.push(t('cutStrike'));
     if (p.hadDel) cuts.push(t('cutDel'));
     var mid = cuts.length ? t('docCuts', { list: cuts.join(', ') }) : '';
-    return head + mid + t('docBullets');
+    return head + mid + t(odt ? 'odtNote' : 'docBullets');
   }
 
   function showNote(key, params, kind) {
@@ -619,6 +628,29 @@
       }, res.detected ? 'ok' : 'warn');
     }).catch(function (e) {
       showNote('docErr', { msg: errText(e) }, 'err');
+    });
+  }
+
+  // OpenDocument (.odt / .ott / .fodt) — LibreOffice, OpenOffice, Google Docs
+  function importOdt(file) {
+    if (!window.OdtDoc) {
+      showNote('noOdt', null, 'err');
+      return;
+    }
+    file.arrayBuffer().then(function (buf) {
+      return window.OdtDoc.extractHtml(buf, { stripStrike: $('optStrike').checked });
+    }).then(function (ex) {
+      docTA.value = extractDocxText(ex.html, {
+        stripStrike: $('optStrike').checked
+      });
+      updateCounts();
+      showNote('__odt__', {
+        detected: lastExtract.found,
+        rows: lastExtract.rows, cols: lastExtract.cols,
+        hadStrike: ex.hadStrike, hadDel: ex.hadDel
+      }, lastExtract.found ? 'ok' : 'warn');
+    }).catch(function (e) {
+      showNote('odtErr', { msg: errText(e) }, 'err');
     });
   }
 
@@ -806,6 +838,7 @@
       if (!f) return;
       if (/\.docx$/i.test(f.name)) importDocx(f);
       else if (/\.(doc|dot)$/i.test(f.name)) importLegacyDoc(f);
+      else if (/\.(odt|ott|fodt)$/i.test(f.name)) importOdt(f);
       else readTextFile(f, function (t) { docTA.value = t; updateCounts(); });
     });
 

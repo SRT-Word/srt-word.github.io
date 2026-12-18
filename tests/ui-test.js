@@ -10,6 +10,11 @@ const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.
 const w = dom.window;
 w.eval(fs.readFileSync(B + 'js/i18n.js', 'utf8'));
 w.eval(fs.readFileSync(B + 'js/doc.js', 'utf8'));
+// распаковка .odt опирается на web-API, в jsdom их нет — пробрасываем из Node
+w.DecompressionStream = DecompressionStream;
+w.Response = Response;
+w.TextDecoder = TextDecoder;
+w.eval(fs.readFileSync(B + 'js/odt.js', 'utf8'));
 w.eval(fs.readFileSync(B + 'js/app.js', 'utf8'));
 w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
 
@@ -74,4 +79,24 @@ assert.strictEqual(d.getElementById('output').value, out, 'результат SR
 // 6. Выбор языка сохраняется
 assert.strictEqual(w.localStorage.getItem('srtcmp.lang'), 'en', 'язык сохранён в localStorage');
 
-console.log('UI / I18N TESTS OK');
+// 7. Загрузка .odt через поле ввода: роутинг по расширению и заметка
+const odtBytes = fs.readFileSync(__dirname + '/fixtures/script.odt');
+const file = new w.File([odtBytes], 'script.odt',
+  { type: 'application/vnd.oasis.opendocument.text' });
+const input = d.getElementById('docFile');
+Object.defineProperty(input, 'files', { value: [file], configurable: true });
+input.dispatchEvent(new w.Event('change'));
+
+setTimeout(function () {
+  const val = d.getElementById('docInput').value;
+  assert(val.includes('Plain start.'), 'сценарий из .odt попал в поле: ' + JSON.stringify(val.slice(0, 60)));
+  assert(!val.startsWith('PK'), 'не сырой ZIP');
+  assert(!val.includes('STRUCKOUT'), 'зачёркнутое убрано');
+  assert(!val.includes('clip.mp4'), 'только колонка Script');
+  const note = d.getElementById('docNote');
+  assert(!note.hidden && note.textContent.length > 20, 'показана заметка о формате');
+  assert(/OpenDocument/i.test(note.textContent), 'заметка называет формат: ' + note.textContent.slice(0, 60));
+  assert(d.getElementById('docCount').textContent.match(/\d/), 'счётчик слов обновлён');
+  console.log('ODT FILE INPUT OK');
+  console.log('UI / I18N TESTS OK');
+}, 300);
