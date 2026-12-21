@@ -94,18 +94,18 @@ assert(lines4.length === 4, 'блок перебит на 2 строки пос�
 
 console.log('ALL ASSERTS OK');
 
-/* ---------- Тест 5: замены не переезжают в чужой тайм-код (De Dion) ---------- */
+/* ---------- Тест 5: замены не переезжают в чужой тайм-код (Monte Carlo) ---------- */
 const srt5 = api.parseSRT(`12
 00:01:12,100 --> 00:01:18,040
 The new suspension architecture replaces the
-previous live axle with a D-D-On
+previous live axle with a Mon-te-Car-lo
 
 13
 00:01:18,040 --> 00:01:23,100
-style suspension, light and rigid swing arm
+style suspension, light and rigid gear box
 assembly, keeping the rear frame
 `);
-const doc5raw = 'The new suspension architecture replaces the previous live axle with a De Dion -style suspension, light and rigid swingarm assembly keeping the rear frame';
+const doc5raw = 'The new suspension architecture replaces the previous live axle with a Monte Carlo -style suspension, light and rigid gearbox assembly keeping the rear frame';
 let d5 = api.stripWordComments(doc5raw);
 d5 = api.normalizeDashes(d5);
 d5 = api.fixPunctuationCollisions(api.splitGluedSentences(api.normChars(d5)));
@@ -118,11 +118,11 @@ console.log('--- T5 OUTPUT ---\n' + out5 + '--- END ---');
 const blocks5 = out5.trim().split('\n\n').map(x => x.split('\n'));
 const b12text = blocks5[0].slice(2).join(' ');
 const b13text = blocks5[1].slice(2).join(' ');
-assert(b12text.endsWith('with a De Dion -'), 'блок 12 заканчивается на "De Dion -", получено: ' + b12text);
+assert(b12text.endsWith('with a Monte Carlo -'), 'блок 12 заканчивается на "Monte Carlo -", получено: ' + b12text);
 assert(!/\bDion\b/.test(b13text), 'Dion не переехал в блок 13');
 assert(b13text.startsWith('style suspension,'), 'блок 13 начинается со "style suspension,", получено: ' + b13text);
 assert(!/\bstyle\b/.test(b12text), 'style не переехал в блок 12');
-assert(b13text.includes('swingarm assembly keeping'), 'swingarm заменён, запятая убрана');
+assert(b13text.includes('gearbox assembly keeping'), 'gearbox заменён, запятая убрана');
 
 /* ---------- Тест 6: пунктуационные коллизии после вырезок ---------- */
 assert.strictEqual(
@@ -187,14 +187,14 @@ assert.strictEqual(api.splitGluedSentences('survey health.It shows your'),
   'survey health. It shows your', 'health.It разделено');
 assert.strictEqual(api.splitGluedSentences('Tour-Pak\u00AE.Short morning rides'),
   'Tour-Pak\u00AE. Short morning rides', 'после ® тоже разделяется');
-assert.strictEqual(api.splitGluedSentences('go to H-D.com for info'),
-  'go to H-D.com for info', 'домен H-D.com не тронут');
-assert.strictEqual(api.splitGluedSentences('the H.O.G. Ride 365'),
-  'the H.O.G. Ride 365', 'аббревиатура H.O.G. не тронута');
+assert.strictEqual(api.splitGluedSentences('go to example.com for info'),
+  'go to example.com for info', 'домен example.com не тронут');
+assert.strictEqual(api.splitGluedSentences('the A.B.C. Ride 365'),
+  'the A.B.C. Ride 365', 'аббревиатура A.B.C. не тронута');
 
 /* ---------- Тест 10: оторванный дефис не тянет слово в чужой блок ---------- */
-assert.strictEqual(api.normalizeDashes('with a De Dion -style suspension'),
-  'with a De Dion - style suspension', '" -style" -> " - style"');
+assert.strictEqual(api.normalizeDashes('with a Monte Carlo -style suspension'),
+  'with a Monte Carlo - style suspension', '" -style" -> " - style"');
 assert.strictEqual(api.normalizeDashes('Capacity -- the ability'),
   'Capacity - the ability', '"--" -> " - "');
 assert.strictEqual(api.normalizeDashes('energy-energy to a chemical'),

@@ -246,7 +246,7 @@
 
   // Монотонное выравнивание (Нидлман-Вунш) вставляемых слов на удаляемые.
   // Возвращает map[j] = индекс удаляемого слова для j-го вставляемого.
-  // Так «De Dion» встаёт на место «D-D-On» в СВОЁМ блоке, а «-style» — на
+  // Так «Monte Carlo» встаёт на место «Mon-te-Car-lo» в СВОЁМ блоке, а «-style» — на
   // место «style» в следующем, и текст не переезжает в чужой тайм-код.
   function alignInsToDel(delToks, insToks) {
     var n = delToks.length, m = insToks.length, GAP = -0.35;
@@ -808,11 +808,90 @@
     }, 0);
   }
 
+  /* ---------- Снимок готового SRT с пометками правок ---------- */
+
+  function shotLabels() {
+    return {
+      title: t('shotTitle'),
+      stats: state.stats ? t('statsLine', state.stats) : '',
+      applied: appliedEl.textContent,
+      removedMark: t('shotRemoved'),
+      footer: t('shotFooter', { name: outFileName() }),
+      legend: [
+        { bg: ShotRenderRef().COLORS.delBg, label: t('legendDel') },
+        { bg: ShotRenderRef().COLORS.insBg, label: t('legendIns') },
+        { bg: null, label: t('legendOff') }
+      ]
+    };
+  }
+
+  function ShotRenderRef() { return window.ShotRender; }
+
+  function makeShot() {
+    if (!state.srt || !window.ShotRender) return null;
+    var blocks = window.ShotRender.buildBlocks({
+      srt: state.srt, b: state.b, ops: state.ops, groups: state.groups,
+      alignInsToDel: alignInsToDel, normOutToken: normOutToken
+    }, { removeEmpty: $('optRemoveEmpty').checked });
+    return window.ShotRender.render(blocks, shotLabels());
+  }
+
+  function downloadShot() {
+    var btn = $('btnShot');
+    var canvas;
+    try {
+      canvas = makeShot();
+    } catch (e) {
+      alert(t('shotErr', { msg: e.message }));
+      return;
+    }
+    if (!canvas) return;
+    var name = outFileName().replace(/\.srt$/i, '') + '_edits.png';
+    canvas.toBlob(function (blob) {
+      if (!blob) { alert(t('shotErr', { msg: 'canvas' })); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 0);
+      var was = btn.textContent;
+      btn.textContent = t('shotSaved');
+      setTimeout(function () { btn.textContent = t('btnShot'); }, 1800);
+    }, 'image/png');
+  }
+
   function copyOutput() {
     navigator.clipboard.writeText(outputTA.value).then(function () {
       var b = $('btnCopy');
       b.textContent = t('copied');
       setTimeout(function () { b.textContent = t('btnCopy'); }, 1500);
+    });
+  }
+
+  /* ---------- Растягиваемые окна вывода ---------- */
+
+  // Высоту, выставленную мышью, запоминаем до следующего раза
+  function setupResizers() {
+    [['diffView', 'srtcmp.h.diff'], ['output', 'srtcmp.h.out'],
+     ['srtInput', 'srtcmp.h.srt'], ['docInput', 'srtcmp.h.doc']].forEach(function (pair) {
+      var el = $(pair[0]), key = pair[1];
+      if (!el) return;
+      try {
+        var saved = localStorage.getItem(key);
+        if (saved && +saved > 80) el.style.height = (+saved) + 'px';
+      } catch (e) { /* хранилище может быть недоступно */ }
+
+      if (typeof ResizeObserver === 'undefined') return;
+      var tm = null;
+      new ResizeObserver(function () {
+        clearTimeout(tm);
+        tm = setTimeout(function () {
+          var h = Math.round(el.getBoundingClientRect().height);
+          if (h > 80) { try { localStorage.setItem(key, h); } catch (e) { /* не важно */ } }
+        }, 400);
+      }).observe(el);
     });
   }
 
@@ -850,6 +929,8 @@
     $('btnNone').addEventListener('click', function () { setAll(false); });
     $('btnCopy').addEventListener('click', copyOutput);
     $('btnDownload').addEventListener('click', download);
+    $('btnShot').addEventListener('click', downloadShot);
+    setupResizers();
     $('optRemoveEmpty').addEventListener('change', updateOutput);
 
     document.addEventListener('langchange', function () {

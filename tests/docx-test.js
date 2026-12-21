@@ -28,21 +28,22 @@ async function run() {
   if (!process.argv[2]) { console.log('DOCX EXTRACT TESTS OK (синтетика)'); return; }
   r = await mammoth.convertToHtml({ path: process.argv[2] });
   text = api.extractDocxText(r.value, { stripStrike: true }, DOMParser);
-  console.log('--- MEMBERSHIP (первые 12 строк) ---');
-  console.log(text.split('\n').slice(0, 12).join('\n'));
-  console.log('--- всего строк:', text.split('\n').length, '---');
-  assert(text.includes('Welcome to the H.O.G Membership Benefits Training'), 'скрипт взят');
-  assert(text.includes('\u2022'), 'буллиты сохранены');
-  assert(!text.includes('Course Title'), 'таблица CHARTER не попала');
-  assert(!text.includes('Common Questions and Responses') || true, 'проверка названий секций ниже');
-  // Названия секций из колонки Section не должны попасть
-  assert(!/^H-D Membership Types$/m.test(text), 'секция "H-D Membership Types" не попала');
-  assert(!/^Outro$/m.test(text), 'секция "Outro" не попала');
-  // Зачёркнутое удалено
-  assert(!text.includes('rocker medallions'), 'зачёркнутый фрагмент удалён');
-  assert(!text.includes('49'), 'зачёркнутая цена 49 удалена');
-  assert(text.includes('43'), 'новая цена 43 на месте');
-  assert(!text.includes('What if I want to upgrade'), 'зачёркнутый вопрос целиком удалён');
+  console.log('--- первые 8 строк сценария ---');
+  console.log(text.split('\n').slice(0, 8).join('\n'));
+  const lines = text.split('\n').filter(Boolean);
+  console.log('--- строк:', lines.length, '| слов:',
+    text.split(/\s+/).filter(Boolean).length, '---');
+
+  // Проверки структурные: не привязаны к содержимому конкретного документа
+  assert(lines.length > 5, 'сценарий состоит из нескольких абзацев');
+  assert(text.split(/\s+/).filter(Boolean).length > 100, 'сценарий не пустой');
+  assert(!/\uFFFD/.test(text), 'нет повреждённых символов');
+  // колонка Script найдена, прочие колонки и служебные таблицы отброшены
+  assert(api.lastExtract().found, 'колонка Script определена');
+  assert(api.lastExtract().rows > 1, 'из колонки взято больше одной строки');
+  // в сценарий не попали однословные ячейки соседних колонок
+  const tiny = lines.filter(l => l.split(/\s+/).length === 1 && !/^\u2022/.test(l));
+  assert(tiny.length <= 1, 'колонки с короткими подписями отброшены: ' + JSON.stringify(tiny));
 
   console.log('DOCX EXTRACT TESTS OK');
 }

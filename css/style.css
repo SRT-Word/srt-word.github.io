@@ -184,9 +184,11 @@ button.mini { padding: 4px 12px; font-size: 13px; }
   font-family: ui-monospace, "SF Mono", Consolas, "Courier New", monospace;
   font-size: 13px;
   line-height: 2.05;
-  max-height: 480px;
+  height: 480px;
+  min-height: 140px;
   overflow: auto;
   word-break: break-word;
+  resize: vertical;              /* окно можно растянуть вниз мышью */
 }
 
 .diff .bm {
@@ -225,7 +227,7 @@ button.mini { padding: 4px 12px; font-size: 13px; }
 }
 .diff .tok:hover { outline: 2px solid #b9bdf5; }
 
-.out { height: 320px; }
+.out { height: 320px; min-height: 120px; }
 
 .actions {
   display: flex;
@@ -297,3 +299,7 @@ header { position: relative; }
   .langbar { position: static; margin: 0 auto 14px; }
   header { display: flex; flex-direction: column; }
 }
+
+/* Уголок, за который тянут окно, делаем заметнее */
+.diff::-webkit-resizer, textarea::-webkit-resizer { background: var(--border); }
+.diff { position: relative; }
